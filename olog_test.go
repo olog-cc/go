@@ -286,3 +286,26 @@ func TestADanglingLinkIsReported(t *testing.T) {
 		t.Fatalf("expected target ghost, got %q", result.Anomalies[0].Target)
 	}
 }
+
+func TestAnEmptyOntologyIsCasual(t *testing.T) {
+	dir := tempDir(t, "casual")
+	// no ontology.tsv at all — and the log file does not exist yet
+	log, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Emit("Request", "a", "queued", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Emit("Request", "a", "running", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	result := log.Replay()
+	if len(result.Anomalies) != 0 {
+		t.Fatalf("expected no anomalies, got %v", result.Anomalies)
+	}
+	if result.States["Request"]["a"].State != "running" {
+		t.Fatalf("expected running, got %q", result.States["Request"]["a"].State)
+	}
+}

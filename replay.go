@@ -178,17 +178,24 @@ func Replay(events []Event, o *Ontology) ReplayResult {
 	copy(ordered, events)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Seq < ordered[j].Seq })
 
+	// An ontology that declares no types at all is no contract — the log is then
+	// folded in "casual" mode: states are still computed, but nothing is checked.
+	// The moment you declare a type, the checks light up.
+	strict := len(o.Types) > 0
+
 	for _, e := range ordered {
 		t, ok := o.Types[e.Type]
 		if !ok {
-			c.anomalies = append(c.anomalies, Anomaly{
-				Seq:    e.Seq,
-				Kind:   KindInvalidProp,
-				Type:   e.Type,
-				ID:     e.ID,
-				Op:     e.Op,
-				Detail: fmt.Sprintf("type %q is not declared in the ontology", e.Type),
-			})
+			if strict {
+				c.anomalies = append(c.anomalies, Anomaly{
+					Seq:    e.Seq,
+					Kind:   KindInvalidProp,
+					Type:   e.Type,
+					ID:     e.ID,
+					Op:     e.Op,
+					Detail: fmt.Sprintf("type %q is not declared in the ontology", e.Type),
+				})
+			}
 			c.apply(e)
 			continue
 		}
